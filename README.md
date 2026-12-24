@@ -24,6 +24,21 @@ Supports custom **response schema**, model selection, and secret token authentic
 - Advanced response schema for AI outputs
 
 ---
+## Endpoints
+
+| Path | Purpose |
+|---|---|
+| `POST /` | Photo analysis used by app 2.0 and later. Documented below |
+| `POST /v1/trial` | Love Court: takes numbered chat lines, returns arguments that cite real line numbers and a verdict |
+| `GET /v1/config` | Tells the app whether the jury feature is available |
+| `POST /v1/jury`, `GET`/`DELETE /v1/jury/<id>` | Publish, read and take down a voting page. Only the summary signed by `/v1/trial` is accepted |
+| `GET /j/<id>`, `POST /j/<id>/vote` | Public voting page. Expires after 7 days |
+
+Voting pages are stored in Firestore (`jury_cases`, TTL on `expires_at`). Chats are never stored.
+
+Run the tests with `python -m pytest tests`. Gemini is mocked.
+
+---
 ## 📦 Endpoint
 
 ### `POST /`  

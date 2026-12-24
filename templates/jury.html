@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="{{ t.og }}">
+<meta property="og:description" content="{{ t.lead }}">
+<title>{{ t.og }}</title>
+<style>
+:root{--ink:#5A3038;--sub:#805C65;--pink:#C9305F;--line:#F1D5DB;--navy:#2E3A5F}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(#FFE3E6,#FFF6EE) fixed;color:var(--ink);font:16px/1.75 ui-rounded,-apple-system,BlinkMacSystemFont,"Hiragino Maru Gothic ProN","Hiragino Sans","PingFang TC","PingFang SC",sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 18px 48px}
+.brand{font-weight:700;font-size:14px;color:var(--sub);margin:0 0 6px}
+h1{font-size:26px;line-height:1.4;margin:0 0 18px;text-wrap:balance}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:0 0 12px}
+.card h2{font-size:14px;margin:0 0 4px}
+.card p{margin:0;overflow-wrap:anywhere}
+.def h2{color:var(--pink)} .pro h2{color:var(--navy)}
+button,.cta{display:block;width:100%;min-height:52px;margin:0 0 10px;padding:12px 18px;border-radius:99px;border:1.5px solid var(--pink);background:#fff;color:var(--pink);font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+button:focus-visible,.cta:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.cta{background:var(--pink);color:#fff;margin-top:20px}
+.row{margin:0 0 12px}
+.row div{display:flex;justify-content:space-between;font-weight:700}
+progress{width:100%;height:14px;accent-color:var(--pink)}
+.fine{font-size:13px;color:var(--sub);margin-top:18px}
+</style>
+</head>
+<body><main>
+<p class="brand">{{ t.app }}</p>
+{% if gone %}
+<h1>{{ t.gone }}</h1>
+{% else %}
+<h1>{{ t.voted_title if voted else t.title }}</h1>
+<section class="card"><h2>{{ t.case }}</h2><p>{{ doc.case }}</p></section>
+<section class="card def"><h2>{{ t.defense }}</h2><p>{{ doc.defense }}</p></section>
+<section class="card pro"><h2>{{ t.prosecution }}</h2><p>{{ doc.prosecution }}</p></section>
+{% if voted %}
+<section class="card">
+{% for key, label in choices %}
+<div class="row"><div><span>{{ label }}</span><span>{{ doc[key] }}</span></div><progress max="{{ total or 1 }}" value="{{ doc[key] }}" aria-label="{{ label }}"></progress></div>
+{% endfor %}
+<p><strong>{{ t.ai }} {{ doc.score }}%</strong></p>
+</section>
+{% else %}
+<form method="post" action="/j/{{ case_id }}/vote">
+{% for key, label in choices %}<button name="choice" value="{{ key }}">{{ label }}</button>
+{% endfor %}</form>
+{% endif %}
+<p class="fine">{{ t.fine }}</p>
+{% endif %}
+<a class="cta" href="https://apps.apple.com/app/id6744615409">{{ t.cta }}</a>
+</main></body></html>

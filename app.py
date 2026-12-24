@@ -1,10 +1,15 @@
-from flask import Flask, request, jsonify
+from flask import Flask, make_response, redirect, render_template, request, jsonify
 from collections import deque
 import hmac
+import json
 import os
 import threading
 import time
 import requests
+
+import jury
+import jury_text
+import trial
 
 app = Flask(__name__)
 # 画像3枚（各1MB未満）＋テキストで十分な上限。巨大なリクエストは受け付けない
@@ -225,9 +230,10 @@ def proxy_to_gemini():
             "improvement_suggestion",
             "encouragement_message"
         ],
+        # 数字は、理由を書き終えたあとに決めさせる
         "propertyOrdering": [
-            "couple_possibility",
             "judgment_reason",
+            "couple_possibility",
             "improvement_suggestion",
             "encouragement_message"
         ]
@@ -280,6 +286,234 @@ def proxy_to_gemini():
         return jsonify({"error": "Failed to parse Gemini API response"}), 500
 
     return jsonify(result)
+
+
+# ---------------------------------------------------------------------------
+# v3: 恋の法廷（/v1/trial）と友だちの陪審（/v1/jury, /j/<id>）
+# ---------------------------------------------------------------------------
+
+TRIAL_MODELS = [
+    m.strip()
+    for m in os.getenv("TRIAL_MODELS", "gemini-3.8-flash,gemini-3.5-flash-lite").split(",")
+    if m.strip()
+]
+TRIAL_THINKING_LEVEL = os.getenv("TRIAL_THINKING_LEVEL", "low")
+# アプリ側のタイムアウト（90秒）より先にこちらが答える
+TRIAL_DEADLINE_SECONDS = 80
+
+jury_box = jury.Jury()
+_jury_status = {"at": 0.0, "ok": False}
+_web_hits = {}
+WEB_LIMIT_PER_10MIN = 120
+
+
+def _call_gemini(model_name, payload, timeout):
+    # キーは URL に入れない（例外やログに残さないため）
+    return requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+        headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY or ""},
+        json=payload,
+        timeout=timeout,
+    )
+
+
+def _run_trial(messages, payload):
+    """使えるモデルを順に試す。(result, jury) か、(None, 理由) を返す。"""
+    deadline = time.time() + TRIAL_DEADLINE_SECONDS
+    reason = "unavailable"
+    for model_name in TRIAL_MODELS:
+        use_level = bool(TRIAL_THINKING_LEVEL)
+        for _ in range(2):
+            remaining = deadline - time.time()
+            if remaining < 5:
+                return None, reason
+            config = dict(payload["generationConfig"])
+            if use_level:
+                config["thinkingConfig"] = {"thinkingLevel": TRIAL_THINKING_LEVEL}
+            try:
+                response = _call_gemini(model_name, dict(payload, generationConfig=config), min(remaining, 55))
+            except requests.RequestException as e:
+                log_alert("gemini_error", f"route=trial model={model_name} status={type(e).__name__}")
+                break
+            if response.status_code == 400 and use_level:
+                # 思考の指定を受け付けないモデルなら、指定なしで1回だけやり直す
+                use_level = False
+                continue
+            if response.status_code != 200:
+                log_alert("gemini_error", f"route=trial model={model_name} status={response.status_code}")
+                break
+            try:
+                body = response.json()
+                candidate = (body.get("candidates") or [None])[0]
+                if candidate is None or candidate.get("finishReason") in ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"):
+                    return None, "blocked"
+                text = "".join(
+                    p.get("text", "") for p in candidate.get("content", {}).get("parts", []) if not p.get("thought")
+                )
+                return trial.clean_result(json.loads(text), messages)
+            except (ValueError, AttributeError, TypeError, KeyError) as e:
+                # 会話の内容はログに出さない
+                log_alert("trial_bad_output", f"model={model_name} type={type(e).__name__}")
+                continue
+    return None, reason
+
+
+def _limited_response(retry_after):
+    response = jsonify({"error": "Too Many Requests"})
+    response.headers["Retry-After"] = str(retry_after)
+    return response, 429
+
+
+def _web_limited():
+    """投票ページと票数確認の連打よけ。判定の回数とは別に数える。"""
+    now, ip = time.time(), client_ip()
+    with _rate_lock:
+        if len(_web_hits) > 20000:
+            _web_hits.clear()
+        hits = _web_hits.setdefault(ip, deque())
+        while hits and now - hits[0] > RATE_LIMIT_WINDOW_SECONDS:
+            hits.popleft()
+        if len(hits) >= WEB_LIMIT_PER_10MIN:
+            return True
+        hits.append(now)
+        return False
+
+
+@app.route("/v1/trial", methods=["POST"])
+def hold_trial():
+    if not is_authorized():
+        return jsonify({"error": "Unauthorized"}), 401
+    try:
+        lang, messages, note, previous = trial.parse_request(request.get_json(silent=True))
+    except trial.BadInput as e:
+        return jsonify({"error": f"Bad Request: {e}"}), 400
+    retry_after = check_rate_limit(client_ip())
+    if retry_after is not None:
+        return _limited_response(retry_after)
+
+    result, extra = _run_trial(messages, trial.build_payload(lang, messages, note, previous))
+    if result is None:
+        return jsonify({"error": extra}), 422 if extra == "blocked" else 502
+    if extra and GEMINI_API_KEY:
+        result["jury_token"] = trial.sign_jury(extra, result["score"], lang, GEMINI_API_KEY)
+    # 個人を特定しない集計用の1行。会話も点数も出さない
+    print(f"EVENT service=myakuari kind=trial_ok outcome={result['outcome']} lang={lang}"
+          f" retrial={int(previous is not None)}", flush=True)
+    return jsonify(result)
+
+
+@app.route("/v1/config", methods=["GET"])
+def app_config():
+    if not is_authorized():
+        return jsonify({"error": "Unauthorized"}), 401
+    now = time.time()
+    if now - _jury_status["at"] > 300:
+        _jury_status["at"] = now  # 確認中に来たリクエストは待たせず、前回の結果を返す
+        _jury_status["ok"] = jury_box.available()
+    return jsonify({"jury": _jury_status["ok"]})
+
+
+def _jury_down(error):
+    log_alert("jury_store", f"type={error}")
+    return jsonify({"error": "jury_unavailable"}), 503
+
+
+@app.route("/v1/jury", methods=["POST"])
+def open_jury():
+    if not is_authorized():
+        return jsonify({"error": "Unauthorized"}), 401
+    if _web_limited():
+        return _limited_response(RATE_LIMIT_WINDOW_SECONDS)
+    data = request.get_json(silent=True)
+    try:
+        body = trial.verify_jury((data if isinstance(data, dict) else {}).get("jury_token"), GEMINI_API_KEY or "")
+    except trial.BadInput as e:
+        return jsonify({"error": f"Bad Request: {e}"}), 400
+    try:
+        case_id, owner_key, expires = jury_box.create(body)
+    except jury.StoreUnavailable as e:
+        return _jury_down(e)
+    print("EVENT service=myakuari kind=jury_opened", flush=True)
+    return jsonify({
+        "id": case_id,
+        "url": f"https://{request.host}/j/{case_id}",
+        "owner_key": owner_key,
+        "expires_at": int(expires.timestamp()),
+    })
+
+
+@app.route("/v1/jury/<case_id>", methods=["GET", "DELETE"])
+def jury_case(case_id):
+    if not is_authorized():
+        return jsonify({"error": "Unauthorized"}), 401
+    if _web_limited():
+        return _limited_response(RATE_LIMIT_WINDOW_SECONDS)
+    try:
+        if request.method == "DELETE":
+            if not jury_box.delete(case_id, request.headers.get("X-Owner-Key", "")):
+                return jsonify({"error": "Forbidden"}), 403
+            return "", 204
+        doc = jury_box.get(case_id)
+    except jury.StoreUnavailable as e:
+        return _jury_down(e)
+    if doc is None:
+        return jsonify({"error": "Not Found"}), 404
+    return jsonify({k: doc[k] for k in jury.CHOICES})
+
+
+def _page(case_id, doc, voted=False, status=200):
+    lang = doc["lang"] if doc else (
+        request.accept_languages.best_match(["ja", "en", "zh-Hant", "zh-Hans"]) or "ja")
+    t = jury_text.TEXT.get(lang, jury_text.TEXT["en"])
+    html = render_template(
+        "jury.html", lang=lang, t=t, doc=doc, gone=doc is None, voted=voted, case_id=case_id,
+        choices=[(k, t[k]) for k in jury.CHOICES],
+        total=sum(doc[k] for k in jury.CHOICES) if doc else 0,
+    )
+    response = make_response(html, status)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+    return response
+
+
+@app.route("/j/<case_id>", methods=["GET"])
+def jury_page(case_id):
+    if _web_limited():
+        return "Too Many Requests", 429
+    try:
+        doc = jury_box.get(case_id)
+    except jury.StoreUnavailable as e:
+        log_alert("jury_store", f"type={e}")
+        return "Temporarily unavailable", 503
+    if doc is None:
+        return _page(case_id, None, status=404)
+    return _page(case_id, doc, voted=request.cookies.get("voted") == "1")
+
+
+@app.route("/j/<case_id>/vote", methods=["POST"])
+def jury_vote(case_id):
+    if _web_limited():
+        return "Too Many Requests", 429
+    choice = request.form.get("choice")
+    if choice not in jury.CHOICES:
+        return "Bad Request", 400
+    try:
+        if jury_box.get(case_id) is None:
+            return _page(case_id, None, status=404)
+        if request.cookies.get("voted") != "1":
+            jury_box.vote(case_id, choice)
+    except jury.StoreUnavailable as e:
+        log_alert("jury_store", f"type={e}")
+        return "Temporarily unavailable", 503
+    response = redirect(f"/j/{case_id}", code=303)
+    # 二重投票よけ。このページだけに送られ、7日で消える。誰が投票したかは分からない
+    response.set_cookie("voted", "1", max_age=7 * 86400, path=f"/j/{case_id}",
+                        secure=not app.testing, httponly=True, samesite="Lax")
+    return response
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
