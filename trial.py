@@ -44,7 +44,7 @@ Work in this order:
 7. jury_case, jury_defense, jury_prosecution: one sentence each, for a public page where friends vote. Describe the situation in general terms. No quotations, names, places, employers, schools, dates or anything identifying.
 
 For danger or underage, leave evidence, defense and prosecution empty, and keep ruling to one kind sentence.
-If a previous hearing is given, mention in the ruling what changed. Do not quote message ids inside text fields. Never state THEM's feelings as fact."""
+If a previous hearing is given, mention in the ruling what changed. Do not quote message ids inside text fields. Never write the labels ME or THEM in text fields: address ME as "you" and call the other person "they" (or the natural equivalent in {language}). Keep court language out of reply; it is a normal chat message. Never state THEM's feelings as fact."""
 
 
 def _statements():
