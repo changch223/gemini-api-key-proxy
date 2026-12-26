@@ -461,13 +461,28 @@ def jury_case(case_id):
     return jsonify({k: doc[k] for k in jury.CHOICES})
 
 
-def _page(case_id, doc, voted=False, status=200):
+STORE_URL = "https://apps.apple.com/app/apple-store/id6744615409?pt=127727878&ct=jury&mt=8"
+
+
+def _ai_choice(score):
+    return "yes" if score >= 70 else "maybe" if score >= 40 else "no"
+
+
+def _my_vote():
+    """この端末の投票。3.1 までの Cookie は中身が "1" で、何に投票したかは分からない。"""
+    vote = request.cookies.get("voted")
+    return vote if vote in jury.CHOICES or vote == "1" else None
+
+
+def _page(case_id, doc, voted=None, status=200):
     lang = doc["lang"] if doc else (
         request.accept_languages.best_match(["ja", "en", "zh-Hant", "zh-Hans"]) or "ja")
     t = jury_text.TEXT.get(lang, jury_text.TEXT["en"])
     html = render_template(
         "jury.html", lang=lang, t=t, doc=doc, gone=doc is None, voted=voted, case_id=case_id,
-        choices=[(k, t[k]) for k in jury.CHOICES],
+        choices=[(k, t[k]) for k in jury.CHOICES], store_url=STORE_URL,
+        og_image=f"https://{request.host}/static/og-{lang if lang in jury_text.TEXT else 'en'}.png",
+        same=doc is not None and voted == _ai_choice(doc["score"]),
         total=sum(doc[k] for k in jury.CHOICES) if doc else 0,
     )
     response = make_response(html, status)
@@ -475,7 +490,7 @@ def _page(case_id, doc, voted=False, status=200):
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        "default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
     return response
 
 
@@ -490,7 +505,7 @@ def jury_page(case_id):
         return "Temporarily unavailable", 503
     if doc is None:
         return _page(case_id, None, status=404)
-    return _page(case_id, doc, voted=request.cookies.get("voted") == "1")
+    return _page(case_id, doc, voted=_my_vote())
 
 
 @app.route("/j/<case_id>/vote", methods=["POST"])
@@ -501,18 +516,31 @@ def jury_vote(case_id):
     if choice not in jury.CHOICES:
         return "Bad Request", 400
     try:
-        if jury_box.get(case_id) is None:
+        doc = jury_box.get(case_id)
+        if doc is None:
             return _page(case_id, None, status=404)
-        if request.cookies.get("voted") != "1":
+        previous = _my_vote()
+        if previous is None:
             jury_box.vote(case_id, choice)
+            # 合計を数えるための1行。どの事件か、何に投票したかは出さない
+            first = int(not any(doc[k] for k in jury.CHOICES))
+            print(f"EVENT service=myakuari kind=jury_vote first={first}", flush=True)
     except jury.StoreUnavailable as e:
         log_alert("jury_store", f"type={e}")
         return "Temporarily unavailable", 503
     response = redirect(f"/j/{case_id}", code=303)
     # 二重投票よけ。このページだけに送られ、7日で消える。誰が投票したかは分からない
-    response.set_cookie("voted", "1", max_age=7 * 86400, path=f"/j/{case_id}",
+    response.set_cookie("voted", previous or choice, max_age=7 * 86400, path=f"/j/{case_id}",
                         secure=not app.testing, httponly=True, samesite="Lax")
     return response
+
+
+@app.route("/j/tap/<stage>", methods=["POST"])
+def store_tap(stage):
+    """アプリへのボタンが押された数。リンクの ping 属性から届く（App Store へは直接移る）。"""
+    if stage in ("before", "voted", "gone") and not _web_limited():
+        print(f"EVENT service=myakuari kind=store_tap stage={stage}", flush=True)
+    return "", 204
 
 
 if __name__ == "__main__":

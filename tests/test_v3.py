@@ -145,6 +145,38 @@ def test_jury_round_trip(client, monkeypatch):
     assert client.get(path).status_code == 404
 
 
+def test_page_invites_voter_and_counts_totals_only(client, monkeypatch, capsys):
+    case = open_case(client, monkeypatch)
+    path = "/j/" + case["id"]
+    before = client.get(path).get_data(as_text=True)
+    assert "/static/og-ja.png" in before and 'ping="/j/tap/before"' in before and "ct=jury" in before
+    assert "AIは同じ" not in before and "見方が分かれ" not in before  # 投票前にAIの判決をにおわせない
+    assert client.get("/static/og-ja.png").status_code == 200
+    capsys.readouterr()
+    client.post(path + "/vote", data={"choice": "yes"})
+    client.post(path + "/vote", data={"choice": "no"})
+    after = client.get(path).get_data(as_text=True)
+    assert "同じ見方" in after and 'ping="/j/tap/voted"' in after
+    other = proxy.app.test_client()
+    other.post(path + "/vote", data={"choice": "no"})
+    assert "見方が分かれ" in other.get(path).get_data(as_text=True)
+    assert client.post("/j/tap/voted").status_code == 204
+    client.post("/j/tap/evil")
+    out = capsys.readouterr().out
+    assert out.count("kind=jury_vote first=1") == 1 and out.count("kind=jury_vote first=0") == 1
+    assert out.count("kind=store_tap") == 1 and case["id"] not in out
+
+
+def test_vote_cookie_from_31_still_blocks_second_vote(client, monkeypatch):
+    case = open_case(client, monkeypatch)
+    path = "/j/" + case["id"]
+    client.set_cookie("localhost", "voted", "1", path=path)
+    client.post(path + "/vote", data={"choice": "yes"})
+    assert client.get("/v1/jury/" + case["id"], headers=AUTH).get_json() == {"yes": 0, "maybe": 0, "no": 0}
+    page = client.get(path).get_data(as_text=True)
+    assert "陪審の評決" in page and "見方" not in page
+
+
 def test_expired_case_is_hidden_and_purged(client, monkeypatch):
     case = open_case(client, monkeypatch)
     store = proxy.jury_box._store

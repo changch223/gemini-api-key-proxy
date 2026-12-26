@@ -7,6 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <meta property="og:title" content="{{ t.og }}">
 <meta property="og:description" content="{{ t.lead }}">
+<meta property="og:type" content="website">
+<meta property="og:image" content="{{ og_image }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>{{ t.og }}</title>
 <style>
 :root{--ink:#5A3038;--sub:#805C65;--pink:#C9305F;--line:#F1D5DB;--navy:#2E3A5F}
@@ -25,6 +30,7 @@ button:focus-visible,.cta:focus-visible{outline:3px solid var(--navy);outline-of
 .row{margin:0 0 12px}
 .row div{display:flex;justify-content:space-between;font-weight:700}
 progress{width:100%;height:14px;accent-color:var(--pink)}
+.next{margin:22px 0 -8px;text-align:center;font-weight:700}
 .fine{font-size:13px;color:var(--sub);margin-top:18px}
 </style>
 </head>
@@ -43,13 +49,15 @@ progress{width:100%;height:14px;accent-color:var(--pink)}
 <div class="row"><div><span>{{ label }}</span><span>{{ doc[key] }}</span></div><progress max="{{ total or 1 }}" value="{{ doc[key] }}" aria-label="{{ label }}"></progress></div>
 {% endfor %}
 <p><strong>{{ t.ai }} {{ doc.score }}%</strong></p>
+{% if voted != "1" %}<p>{{ t.same if same else t.split }}</p>{% endif %}
 </section>
 {% else %}
 <form method="post" action="/j/{{ case_id }}/vote">
 {% for key, label in choices %}<button name="choice" value="{{ key }}">{{ label }}</button>
 {% endfor %}</form>
 {% endif %}
-<p class="fine">{{ t.fine }}</p>
 {% endif %}
-<a class="cta" href="https://apps.apple.com/app/id6744615409">{{ t.cta }}</a>
+{% if voted %}<p class="next">{{ t.next }}</p>{% endif %}
+<a class="cta" href="{{ store_url }}" ping="/j/tap/{{ 'gone' if gone else 'voted' if voted else 'before' }}">{{ t.cta }}</a>
+{% if not gone %}<p class="fine">{{ t.fine }}</p>{% endif %}
 </main></body></html>

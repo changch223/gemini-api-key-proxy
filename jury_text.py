@@ -7,6 +7,8 @@ TEXT = {
         "yes": "脈あり", "maybe": "まだ分からない", "no": "脈なし", "ai": "AI裁判長の判決：脈あり度",
         "fine": "要約はAIが作ったもので、正しいとは限りません。会話の原文は載っていません。このページは作成から7日で消えます。",
         "cta": "自分の恋も審理する（18歳以上）", "gone": "この裁判は閉廷しました",
+        "same": "あなたとAIは同じ見方です。", "split": "あなたとAIで、見方が分かれました。",
+        "next": "あなたの恋は、AIがどう裁く？",
     },
     "en": {
         "app": "Love Signal AI", "og": "Is it love? You've been picked for the jury",
@@ -15,6 +17,8 @@ TEXT = {
         "yes": "Interested", "maybe": "Can't tell yet", "no": "Not interested", "ai": "The AI judge's score:",
         "fine": "This summary was written by AI and may be wrong. It doesn't include the original chat. This page disappears 7 days after it was made.",
         "cta": "Put my own crush on trial (18+)", "gone": "This court is adjourned",
+        "same": "You and the AI see it the same way.", "split": "You and the AI disagree.",
+        "next": "How would the AI rule on your crush?",
     },
     "zh-Hans": {
         "app": "恋爱信号AI判定", "og": "TA有意思吗？你被选为陪审员",
@@ -23,6 +27,8 @@ TEXT = {
         "yes": "有戏", "maybe": "还看不出来", "no": "没戏", "ai": "AI审判长的判决：好感度",
         "fine": "摘要由AI生成，不一定准确，也不包含聊天原文。本页面将在创建7天后删除。",
         "cta": "也来审理我的恋情（18岁以上）", "gone": "本案已闭庭",
+        "same": "你和AI看法一致。", "split": "你和AI看法不同。",
+        "next": "你的恋情，AI会怎么判？",
     },
     "zh-Hant": {
         "app": "戀愛訊號AI判定", "og": "他對我有意思嗎？你被選為陪審員",
@@ -31,5 +37,7 @@ TEXT = {
         "yes": "有戲", "maybe": "還看不出來", "no": "沒戲", "ai": "AI審判長的判決：好感度",
         "fine": "摘要由AI產生，不一定正確，也不包含聊天原文。本頁面會在建立7天後刪除。",
         "cta": "也來審理我的戀情（18歲以上）", "gone": "本案已閉庭",
+        "same": "你和AI看法一致。", "split": "你和AI看法不同。",
+        "next": "你的戀情，AI會怎麼判？",
     },
 }

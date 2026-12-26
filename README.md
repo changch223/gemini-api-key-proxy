@@ -34,6 +34,8 @@ Supports custom **response schema**, model selection, and secret token authentic
 | `POST /v1/jury`, `GET`/`DELETE /v1/jury/<id>` | Publish, read and take down a voting page. Only the summary signed by `/v1/trial` is accepted |
 | `GET /j/<id>`, `POST /j/<id>/vote` | Public voting page. Expires after 7 days |
 
+Link previews use `static/og-<lang>.png`, the same picture for every case. Usage is counted from anonymous log lines (`EVENT service=myakuari kind=jury_opened|jury_vote|store_tap`); they carry no case id, choice or visitor data. `POST /j/tap/<stage>` receives the `ping` of the App Store button.
+
 Voting pages are stored in Firestore (`jury_cases`, TTL on `expires_at`). Chats are never stored.
 
 Run the tests with `python -m pytest tests`. Gemini is mocked.
