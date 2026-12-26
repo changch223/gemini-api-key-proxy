@@ -9,6 +9,7 @@ os.environ.update(GEMINI_API_KEY="test-key", SECRET_TOKENS="tok", JURY_STORE="me
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app as proxy  # noqa: E402
 import jury  # noqa: E402
+import jury_text  # noqa: E402
 import trial  # noqa: E402
 
 AUTH = {"Authorization": "Bearer tok"}
@@ -242,3 +243,14 @@ def test_unreachable_firestore_fails_fast(client, monkeypatch):
                                lambda: box.delete("x", "k")] * 3))
     assert time.time() - start < 20
     assert box.available() is False
+
+
+def test_every_language_has_prompt_page_and_preview(client):
+    keys = set(jury_text.TEXT["ja"])
+    assert set(jury_text.TEXT) == set(trial.LANGUAGES)
+    for lang, text in jury_text.TEXT.items():
+        assert set(text) == keys and all(text.values()), lang
+        assert os.path.exists(os.path.join(proxy.app.static_folder, f"og-{lang}.png")), lang
+        assert trial.parse_request({"lang": lang, "messages": MSGS})[0] == lang
+        page = client.get("/j/nothing", headers={"Accept-Language": lang}).get_data(as_text=True)
+        assert text["gone"] in page, lang

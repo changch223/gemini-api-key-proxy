@@ -15,6 +15,9 @@ LANGUAGES = {
     "en": "English",
     "zh-Hans": "简体中文",
     "zh-Hant": "繁體中文（台灣用語）",
+    "ko": "한국어 (편한 해요체)",
+    "es": "español neutro de Latinoamérica (tuteo)",
+    "pt-BR": "português do Brasil (você, tom informal)",
 }
 OUTCOMES = ["signal", "mixed", "unlikely", "insufficient", "step_back", "danger", "underage"]
 SCORED = {"signal", "mixed", "unlikely"}

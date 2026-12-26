@@ -1,4 +1,4 @@
-"""陪審ページの文言（4言語）。"""
+"""陪審ページの文言（7言語）。"""
 TEXT = {
     "ja": {
         "app": "脈ありAIジャッジ", "og": "この恋、脈あり？ 陪審員に選ばれました",
@@ -39,5 +39,35 @@ TEXT = {
         "cta": "也來審理我的戀情（18歲以上）", "gone": "本案已閉庭",
         "same": "你和AI看法一致。", "split": "你和AI看法不同。",
         "next": "你的戀情，AI會怎麼判？",
+    },
+    "ko": {
+        "app": "썸 판결 AI", "og": "이거 썸일까? 배심원으로 뽑혔어요",
+        "lead": "친구의 썸 재판에 한 표를 던져 주세요.", "title": "당신의 판결은?", "voted_title": "배심원단의 평결",
+        "case": "사건 개요", "defense": "변호인 (호감파)", "prosecution": "검사 (신중파)",
+        "yes": "호감 있음", "maybe": "아직 모름", "no": "호감 없음", "ai": "AI 판사의 판결: 호감도",
+        "fine": "요약은 AI가 만든 것으로 정확하지 않을 수 있어요. 대화 원문은 들어 있지 않아요. 이 페이지는 만든 지 7일 뒤 사라져요.",
+        "cta": "내 썸도 재판하기 (만 18세 이상)", "gone": "이 재판은 끝났어요",
+        "same": "당신과 AI의 의견이 같아요.", "split": "당신과 AI의 의견이 갈렸어요.",
+        "next": "당신의 썸은 AI가 어떻게 판결할까요?",
+    },
+    "es": {
+        "app": "Señal de Amor IA", "og": "¿Es amor? Te eligieron para el jurado",
+        "lead": "Vota en el juicio de amor de tu amistad.", "title": "¿Cuál es tu veredicto?", "voted_title": "El jurado hasta ahora",
+        "case": "El caso", "defense": "Defensa (hay interés)", "prosecution": "Fiscalía (no tan rápido)",
+        "yes": "Hay interés", "maybe": "Aún no se sabe", "no": "No hay interés", "ai": "Nivel de interés según la IA:",
+        "fine": "Este resumen lo escribió una IA y puede tener errores. No incluye el chat original. La página desaparece 7 días después de crearse.",
+        "cta": "Llevar a mi crush a juicio (18+)", "gone": "Este juicio ya terminó",
+        "same": "Tú y la IA lo ven igual.", "split": "Tú y la IA no están de acuerdo.",
+        "next": "¿Qué diría la IA sobre tu crush?",
+    },
+    "pt-BR": {
+        "app": "Sinal de Amor IA", "og": "Será que é amor? Você está no júri",
+        "lead": "Dê seu voto no julgamento amoroso de alguém próximo.", "title": "Qual é o seu veredicto?", "voted_title": "O júri até agora",
+        "case": "O caso", "defense": "Defesa (tem interesse)", "prosecution": "Acusação (calma lá)",
+        "yes": "Tem interesse", "maybe": "Ainda não dá para saber", "no": "Sem interesse", "ai": "Nível de interesse segundo a IA:",
+        "fine": "Este resumo foi escrito por IA e pode conter erros. Não inclui a conversa original. A página some 7 dias depois de criada.",
+        "cta": "Levar meu crush a julgamento (18+)", "gone": "Este julgamento já terminou",
+        "same": "Você e a IA pensam igual.", "split": "Você e a IA discordam.",
+        "next": "O que a IA diria sobre o seu crush?",
     },
 }

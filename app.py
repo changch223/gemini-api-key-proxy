@@ -476,7 +476,7 @@ def _my_vote():
 
 def _page(case_id, doc, voted=None, status=200):
     lang = doc["lang"] if doc else (
-        request.accept_languages.best_match(["ja", "en", "zh-Hant", "zh-Hans"]) or "ja")
+        request.accept_languages.best_match(["ja", "en", "zh-Hant", "zh-Hans", "ko", "es", "pt-BR"]) or "ja")
     t = jury_text.TEXT.get(lang, jury_text.TEXT["en"])
     html = render_template(
         "jury.html", lang=lang, t=t, doc=doc, gone=doc is None, voted=voted, case_id=case_id,
